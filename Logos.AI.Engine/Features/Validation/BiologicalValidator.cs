@@ -1,4 +1,4 @@
-﻿using Logos.AI.Abstractions.Contracts;
+﻿using Logos.AI.Abstractions.Capabilities.Validation;
 namespace Logos.AI.Engine.Features.Validation;
 /// <summary>
 /// К-С тест (MathNet)

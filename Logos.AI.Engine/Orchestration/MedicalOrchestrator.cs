@@ -1,4 +1,4 @@
-﻿using Logos.AI.Abstractions.Contracts;
+﻿using Logos.AI.Abstractions.Features.PatientAnalysis;
 namespace Logos.AI.Engine.Orchestration;
 /// <summary>
 /// Аналіз LLM Pipeline

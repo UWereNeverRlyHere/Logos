@@ -1,7 +1,10 @@
-﻿namespace Logos.AI.Engine;
+﻿using Logos.AI.Abstractions.Capabilities.AI;
+using Logos.AI.Abstractions.Capabilities.Knowledge;
+using Logos.AI.Abstractions.Capabilities.Validation;
+using Logos.AI.Abstractions.Features.PatientAnalysis;
+namespace Logos.AI.Engine;
 using Microsoft.Extensions.Hosting; // Для IHostApplicationBuilder
 using Microsoft.Extensions.DependencyInjection;
-using Logos.AI.Abstractions.Contracts;
 using Logos.AI.Engine.Features.Validation;
 using Logos.AI.Engine.Features.Reasoning;
 using Logos.AI.Engine.Features.Knowledge;

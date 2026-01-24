@@ -1,4 +1,4 @@
-﻿using Logos.AI.Abstractions.Contracts;
+﻿using Logos.AI.Abstractions.Capabilities.Knowledge;
 namespace Logos.AI.Engine.Features.Knowledge;
 /// <summary>
 /// Пошук (Search) у векторній базі

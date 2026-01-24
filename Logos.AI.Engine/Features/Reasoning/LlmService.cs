@@ -1,4 +1,4 @@
-﻿using Logos.AI.Abstractions.Contracts;
+﻿using Logos.AI.Abstractions.Capabilities.AI;
 namespace Logos.AI.Engine.Features.Reasoning;
 /// <summary>
 /// Обгортка над Microsoft.Extensions.AI
