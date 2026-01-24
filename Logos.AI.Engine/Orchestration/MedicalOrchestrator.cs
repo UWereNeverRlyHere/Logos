@@ -1,8 +1,9 @@
-﻿namespace Logos.AI.Engine.Orchestration;
+﻿using Logos.AI.Abstractions.Contracts;
+namespace Logos.AI.Engine.Orchestration;
 /// <summary>
 /// Аналіз LLM Pipeline
 /// </summary>
-public class MedicalOrchestrator
+public class MedicalOrchestrator : IMedicalOrchestrator
 {
 	
 }

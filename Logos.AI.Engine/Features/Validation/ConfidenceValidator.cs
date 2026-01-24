@@ -1,8 +1,9 @@
-﻿namespace Logos.AI.Engine.Features.Validation;
+﻿using Logos.AI.Abstractions.Contracts;
+namespace Logos.AI.Engine.Features.Validation;
 /// <summary>
 /// Оцінка впевненості (LogProbs)
 /// </summary>
-public class ConfidenceValidator
+public class ConfidenceValidator : IConfidenceValidator
 {
 	
 }

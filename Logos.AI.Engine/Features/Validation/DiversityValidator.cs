@@ -1,8 +1,9 @@
-﻿namespace Logos.AI.Engine.Features.Validation;
+﻿using Logos.AI.Abstractions.Contracts;
+namespace Logos.AI.Engine.Features.Validation;
 /// <summary>
 /// Індекс Херфіндаля-Хіршмана (HHI)
 /// </summary>
-public class DiversityValidator
+public class DiversityValidator : IDiversityValidator
 {
 	
 }
