@@ -2,246 +2,218 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Qdrant.Client;
-using Qdrant.Client.Grpc;
+using Qdrant.Client.Grpc; // <--- ВАЖЛИВО! Тут живуть VectorParams, Distance, PointStruct
 using System.Security.Cryptography;
 using System.Text;
-using UglyToad.PdfPig; // Не забудь додати цей using
+using UglyToad.PdfPig;
 
 namespace Logos.AI.Engine.Features.Knowledge;
 
 public class IngestionService(
-	QdrantClient                                  qdrantClient,
-	IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator,
-	ILogger<IngestionService>                     logger) : IIngestionService
+    QdrantClient                                  qdrantClient,
+    IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator,
+    ILogger<IngestionService>                     logger) : IIngestionService
 {
-	private const string CollectionName = "medical_protocols";
-	private const int VectorSize = 1536;
+    private const string CollectionName = "medical_protocols";
+    //TODO винести в конфіг
+    // OpenAI text-embedding-3-small завжди має розмір 1536
+    private const ulong VectorDimensions = 1536;
 
-	public async Task<IngestionResult> IngestPdfProtocolAsync(Stream fileStream, string fileName, CancellationToken ct = default)
-	{
-		try
-		{
-			await EnsureCollectionExistsAsync(ct);
+    public async Task<IngestionResult> IngestPdfProtocolAsync(Stream fileStream, string fileName, CancellationToken ct = default)
+    {
+        try
+        {
+            await EnsureCollectionExistsAsync(ct);
 
-			// 1. Розрахунок Хешу файлу (щоб знайти дублікати)
-			// Ми копіюємо стрім в пам'ять, бо його треба прочитати двічі (хеш + парсинг)
-			using var memoryStream = new MemoryStream();
-			await fileStream.CopyToAsync(memoryStream, ct);
-			memoryStream.Position = 0;
+            using var memoryStream = new MemoryStream();
+            await fileStream.CopyToAsync(memoryStream, ct);
+            memoryStream.Position = 0;
 
-			string fileHash = ComputeSha256Hash(memoryStream);
+            string fileHash = ComputeSha256Hash(memoryStream);
+            
+            bool exists = await CheckIfDocumentExistsAsync(fileHash, ct);
+            if (exists)
+            {
+                return new IngestionResult(true, true, fileName, 0, 0, "Цей документ вже існує в базі знань.");
+            }
 
-			// 2. Перевірка на дублікат в Qdrant
-			bool exists = await CheckIfDocumentExistsAsync(fileHash, ct);
-			if (exists)
-			{
-				logger.LogInformation("Document {FileName} is a duplicate (Hash: {Hash}). Skipping.", fileName, fileHash);
-				return new IngestionResult(true, true, fileName, 0, 0, "Цей документ вже існує в базі знань.");
-			}
+            memoryStream.Position = 0;
+            using var document = PdfDocument.Open(memoryStream);
+            
+            var chunks = new List<string>();
+            int totalWords = 0;
 
-			// 3. Парсинг PDF
-			memoryStream.Position = 0; // Скидаємо позицію для читання PDF
-			using var document = PdfDocument.Open(memoryStream);
+            foreach (var page in document.GetPages())
+            {
+                string pageText = page.Text;
+                if (string.IsNullOrWhiteSpace(pageText)) continue;
 
-			var chunks = new List<string>();
-			int totalWords = 0;
+                totalWords += pageText.Split(new[] { ' ', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                chunks.AddRange(SplitTextIntoChunks(pageText, 1000));
+            }
 
-			foreach (var page in document.GetPages())
-			{
-				string pageText = page.Text;
-				if (string.IsNullOrWhiteSpace(pageText)) continue;
+            int vectorsCount = 0;
+            
+            // Батчінг для швидкості
+            foreach (var batch in chunks.Chunk(10))
+            {
+                var embeddings = await embeddingGenerator.GenerateAsync(batch, cancellationToken: ct);
+                
+                var points = new List<PointStruct>();
+                for (int i = 0; i < batch.Length; i++)
+                {
+                    points.Add(new PointStruct
+                    {
+                        Id = Guid.NewGuid(),
+                        // Важливо: перетворюємо Vector (ReadOnlyMemory) в масив
+                        Vectors = embeddings[i].Vector.ToArray(), 
+                        Payload = 
+                        {
+                            ["content"] = batch[i],
+                            ["source_name"] = fileName,
+                            ["doc_hash"] = fileHash,
+                            ["type"] = "Protocol"
+                        }
+                    });
+                }
 
-				// Рахуємо слова (приблизно)
-				totalWords += pageText.Split(new[]
-				{
-					' ', '\n', '\r'
-				}, StringSplitOptions.RemoveEmptyEntries).Length;
+                await qdrantClient.UpsertAsync(CollectionName, points, cancellationToken: ct);
+                vectorsCount += points.Count;
+            }
 
-				// Просте розбиття на чанки (можна покращити overlap)
-				var pageChunks = SplitTextIntoChunks(pageText, 1000);
-				chunks.AddRange(pageChunks);
-			}
+            return new IngestionResult(true, false, fileName, totalWords, vectorsCount, $"Успішно додано {vectorsCount} фрагментів.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error ingesting PDF");
+            return new IngestionResult(false, false, fileName, 0, 0, $"Помилка: {ex.Message}");
+        }
+    }
 
-			// 4. Генерація векторів і збереження
-			int vectorsCount = 0;
+    public async Task<IngestionResult> IngestExpertNoteAsync(string content, string author, CancellationToken ct = default)
+    {
+        string virtualFileName = $"Note by {author}";
 
-			// Обробляємо чанки батчами по 10 штук для швидкості
-			foreach (var batch in chunks.Chunk(10))
-			{
-				var embeddings = await embeddingGenerator.GenerateAsync(batch, cancellationToken: ct);
+        try
+        {
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                return new IngestionResult(false, false, virtualFileName, 0, 0, "Текст нотатки порожній.");
+            }
 
-				var points = new List<PointStruct>();
-				for (int i = 0; i < batch.Length; i++)
-				{
-					points.Add(new PointStruct
-					{
-						Id = Guid.NewGuid(),
-						Vectors = embeddings[i].Vector.ToArray(),
-						Payload =
-						{
-							["content"] = batch[i],
-							["source_name"] = fileName,
-							["doc_hash"] = fileHash, // Зберігаємо хеш для майбутніх перевірок
-							["type"] = "Protocol"
-						}
-					});
-				}
+            await EnsureCollectionExistsAsync(ct);
 
-				await qdrantClient.UpsertAsync(CollectionName, points, cancellationToken: ct);
-				vectorsCount += points.Count;
-			}
+            // 1. Рахуємо хеш (перетворюємо рядок у потік для нашого хелпера)
+            using var memStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
+            string docHash = ComputeSha256Hash(memStream);
 
-			return new IngestionResult(
-				IsSuccess: true,
-				IsDuplicate: false,
-				FileName: fileName,
-				TotalWords: totalWords,
-				VectorsCreated: vectorsCount,
-				Message: $"Успішно оброблено. Додано {vectorsCount} векторів."
-			);
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error ingesting PDF {FileName}", fileName);
-			return new IngestionResult(false, false, fileName, 0, 0, $"Помилка: {ex.Message}");
-		}
-	}
-	public async Task<IngestionResult> IngestExpertNoteAsync(string content, string author, CancellationToken ct = default)
-	{
-		string virtualFileName = $"Note by {author}";
+            // 2. Перевірка на дублікат
+            bool exists = await CheckIfDocumentExistsAsync(docHash, ct);
+            if (exists)
+            {
+                return new IngestionResult(true, true, virtualFileName, 0, 0, "Така нотатка вже додана в базу.");
+            }
 
-		try
-		{
-			if (string.IsNullOrWhiteSpace(content))
-			{
-				return new IngestionResult(false, false, virtualFileName, 0, 0, "Текст нотатки порожній.");
-			}
+            // 3. Генерація ембеддінгу
+            var embedding = await embeddingGenerator.GenerateAsync(content, cancellationToken: ct);
 
-			await EnsureCollectionExistsAsync(ct);
+            // 4. Збереження в Qdrant
+            var point = new PointStruct
+            {
+                Id = Guid.NewGuid(),
+                Vectors = embedding.Vector.ToArray(),
+                Payload =
+                {
+                    ["content"] = content,
+                    ["source_name"] = virtualFileName,
+                    ["doc_hash"] = docHash,
+                    ["type"] = "ExpertCorrection", // Важливий маркер для пріоритету
+                    ["page"] = 0
+                }
+            };
 
-			// 1. Рахуємо хеш (перетворюємо рядок у потік для нашого хелпера)
-			using var memStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
-			string docHash = ComputeSha256Hash(memStream);
+            await qdrantClient.UpsertAsync(CollectionName, new[]
+            {
+                point
+            }, cancellationToken: ct);
 
-			// 2. Перевірка на дублікат
-			bool exists = await CheckIfDocumentExistsAsync(docHash, ct);
-			if (exists)
-			{
-				return new IngestionResult(true, true, virtualFileName, 0, 0, "Така нотатка вже додана в базу.");
-			}
+            // Підрахунок слів для звіту
+            int wordCount = content.Split(new[]
+            {
+                ' ', '\n', '\r'
+            }, StringSplitOptions.RemoveEmptyEntries).Length;
 
-			// 3. Генерація ембеддінгу
-			var embedding = await embeddingGenerator.GenerateAsync(content, cancellationToken: ct);
+            return new IngestionResult(
+                IsSuccess: true,
+                IsDuplicate: false,
+                FileName: virtualFileName,
+                TotalWords: wordCount,
+                VectorsCreated: 1,
+                Message: "Експертну думку успішно збережено."
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error ingesting expert note");
+            return new IngestionResult(false, false, virtualFileName, 0, 0, $"Помилка: {ex.Message}");
+        }
+    }
 
-			// 4. Збереження в Qdrant
-			var point = new PointStruct
-			{
-				Id = Guid.NewGuid(),
-				Vectors = embedding.Vector.ToArray(),
-				Payload =
-				{
-					["content"] = content,
-					["source_name"] = virtualFileName,
-					["doc_hash"] = docHash,
-					["type"] = "ExpertCorrection", // Важливий маркер для пріоритету
-					["page"] = 0
-				}
-			};
+    // --- Helpers ---
 
-			await qdrantClient.UpsertAsync(CollectionName, new[]
-			{
-				point
-			}, cancellationToken: ct);
+    private string ComputeSha256Hash(Stream stream)
+    {
+        using var sha256 = SHA256.Create();
+        var bytes = sha256.ComputeHash(stream);
+        return Convert.ToHexString(bytes);
+    }
 
-			// Підрахунок слів для звіту
-			int wordCount = content.Split(new[]
-			{
-				' ', '\n', '\r'
-			}, StringSplitOptions.RemoveEmptyEntries).Length;
+    private async Task<bool> CheckIfDocumentExistsAsync(string hash, CancellationToken ct)
+    {
+        var result = await qdrantClient.ScrollAsync(
+            CollectionName,
+            filter: new Filter
+            {
+                Must = { new Condition { Field = new FieldCondition { Key = "doc_hash", Match = new Match { Keyword = hash } } } }
+            },
+            limit: 1,
+            cancellationToken: ct
+        );
+        return result.Result.Any();
+    }
 
-			return new IngestionResult(
-				IsSuccess: true,
-				IsDuplicate: false,
-				FileName: virtualFileName,
-				TotalWords: wordCount,
-				VectorsCreated: 1,
-				Message: "Експертну думку успішно збережено."
-			);
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error ingesting expert note");
-			return new IngestionResult(false, false, virtualFileName, 0, 0, $"Помилка: {ex.Message}");
-		}
-	}
-	// --- Helpers ---
+    private async Task EnsureCollectionExistsAsync(CancellationToken ct)
+    {
+        var collections = await qdrantClient.ListCollectionsAsync(cancellationToken: ct);
+        if (!collections.Contains(CollectionName))
+        {
+            // Використовуємо правильні типи з Qdrant.Client.Grpc
+            await qdrantClient.CreateCollectionAsync(CollectionName, new VectorParams
+            {
+                Size = VectorDimensions, // Використовуємо константу
+                Distance = Distance.Cosine
+            }, cancellationToken: ct);
+            
+            logger.LogInformation("Created Qdrant collection: {Name}", CollectionName);
+        }
+    }
 
-	private string ComputeSha256Hash(Stream stream)
-	{
-		using var sha256 = SHA256.Create();
-		var bytes = sha256.ComputeHash(stream);
-		return Convert.ToHexString(bytes);
-	}
+    private List<string> SplitTextIntoChunks(string text, int maxChars)
+    {
+        var lines = text.Split('\n');
+        var result = new List<string>();
+        var currentChunk = new StringBuilder();
 
-	private async Task<bool> CheckIfDocumentExistsAsync(string hash, CancellationToken ct)
-	{
-		// Шукаємо хоча б одну точку з таким хешем
-		var result = await qdrantClient.ScrollAsync(
-			CollectionName,
-			filter: new Filter
-			{
-				Must =
-				{
-					new Condition
-					{
-						Field = new FieldCondition
-						{
-							Key = "doc_hash",
-							Match = new Match
-							{
-								Keyword = hash
-							}
-						}
-					}
-				}
-			},
-			limit: 1,
-			cancellationToken: ct
-		);
-
-		return result.Result.Any();
-	}
-
-	private async Task EnsureCollectionExistsAsync(CancellationToken ct)
-	{
-		var collections = await qdrantClient.ListCollectionsAsync(cancellationToken: ct);
-		if (!collections.Contains(CollectionName))
-		{
-			await qdrantClient.CreateCollectionAsync(CollectionName, new VectorParams
-			{
-				Size = VectorSize,
-				Distance = Distance.Cosine
-			}, cancellationToken: ct);
-		}
-	}
-
-	private List<string> SplitTextIntoChunks(string text, int maxChars)
-	{
-		// Простий сплітер (можна взяти з попереднього коду)
-		var lines = text.Split('\n');
-		var result = new List<string>();
-		var currentChunk = new StringBuilder();
-
-		foreach (var line in lines)
-		{
-			if (currentChunk.Length + line.Length > maxChars)
-			{
-				result.Add(currentChunk.ToString());
-				currentChunk.Clear();
-			}
-			currentChunk.Append(line).Append(" ");
-		}
-		if (currentChunk.Length > 0) result.Add(currentChunk.ToString());
-		return result;
-	}
+        foreach (var line in lines)
+        {
+            if (currentChunk.Length + line.Length > maxChars)
+            {
+                result.Add(currentChunk.ToString());
+                currentChunk.Clear();
+            }
+            currentChunk.Append(line).Append(" ");
+        }
+        if (currentChunk.Length > 0) result.Add(currentChunk.ToString());
+        return result;
+    }
 }

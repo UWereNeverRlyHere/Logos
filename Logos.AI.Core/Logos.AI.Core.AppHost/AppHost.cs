@@ -24,4 +24,4 @@ webApp
 
 builder.AddProject<Projects.Logos>("logos-api");
 
-builder.Build().Run();
+await builder.Build().RunAsync();

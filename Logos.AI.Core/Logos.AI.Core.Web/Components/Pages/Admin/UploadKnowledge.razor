@@ -67,10 +67,8 @@
         try
         {
             var file = e.File;
-            // Обмеження: макс 10 MB
             using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024); 
             
-            // Виклик нашого Engine
             result = await IngestionService.IngestPdfProtocolAsync(stream, file.Name);
         }
         catch (Exception ex)
