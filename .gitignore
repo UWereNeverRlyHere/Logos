@@ -225,6 +225,10 @@ desktop.ini
 # Local Config files
 appsettings.Development.json
 appsettings.Local.json
+appsettings.local.json
+appsettings.user.json
+appsettings.Secrets.json
+appsettings.secrets.json
 
 # Aspire
 .aspire/
