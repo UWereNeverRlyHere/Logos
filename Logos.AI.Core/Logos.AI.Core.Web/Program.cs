@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Logos.AI.Core.Web.Components;
 using Logos.AI.Core.Web.Services;
 using Logos.AI.Core.Web.Services.Ingestion;
+using Logos.AI.Engine;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
@@ -32,6 +33,7 @@ builder.Services.AddQdrantCollection<Guid, IngestedChunk>(IngestedChunk.Collecti
 builder.Services.AddSingleton<DataIngestor>();
 builder.Services.AddSingleton<SemanticSearch>();
 builder.Services.AddKeyedSingleton("ingestion_directory", new DirectoryInfo(Path.Combine(builder.Environment.WebRootPath, "Data")));
+builder.AddLogosEngine();
 
 var app = builder.Build();
 
