@@ -1,0 +1,19 @@
+﻿<Project>
+  <PropertyGroup>
+    <!-- Базовая информация о решении -->
+    <Authors>Logos Team</Authors>
+    <Company>Logos.AI</Company>
+    <Description>Централізована бібліотека та сервіси для проєкту Logos.AI.</Description>
+    <Copyright>Copyright © $([System.DateTime]::Now.Year)</Copyright>
+    
+    <!-- Общие настройки сборки -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    
+    <!-- Настройки анализа кода -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

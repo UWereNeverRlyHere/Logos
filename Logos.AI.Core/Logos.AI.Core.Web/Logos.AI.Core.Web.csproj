@@ -21,6 +21,8 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\Logos.AI.Abstractions\Logos.AI.Abstractions.csproj" />
+        <ProjectReference Include="..\..\Logos.AI.Engine\Logos.AI.Engine.csproj" />
         <ProjectReference Include="..\Logos.AI.Core.ServiceDefaults\Logos.AI.Core.ServiceDefaults.csproj"/>
     </ItemGroup>
 

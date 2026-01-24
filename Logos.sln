@@ -8,6 +8,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Logos.AI.Core.ServiceDefaul
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Logos.AI.Core.Web", "Logos.AI.Core\Logos.AI.Core.Web\Logos.AI.Core.Web.csproj", "{2511D1E5-1AFF-4D38-AE05-3853D708804E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Logos.AI.Abstractions", "Logos.AI.Abstractions\Logos.AI.Abstractions.csproj", "{7472A804-ECF6-4051-9710-5D29E436A690}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Logos.AI.Engine", "Logos.AI.Engine\Logos.AI.Engine.csproj", "{91E88D0D-1A77-4084-AF46-472B3B06B5A1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +34,13 @@ Global
 		{2511D1E5-1AFF-4D38-AE05-3853D708804E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2511D1E5-1AFF-4D38-AE05-3853D708804E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2511D1E5-1AFF-4D38-AE05-3853D708804E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7472A804-ECF6-4051-9710-5D29E436A690}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7472A804-ECF6-4051-9710-5D29E436A690}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7472A804-ECF6-4051-9710-5D29E436A690}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7472A804-ECF6-4051-9710-5D29E436A690}.Release|Any CPU.Build.0 = Release|Any CPU
+		{91E88D0D-1A77-4084-AF46-472B3B06B5A1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{91E88D0D-1A77-4084-AF46-472B3B06B5A1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{91E88D0D-1A77-4084-AF46-472B3B06B5A1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{91E88D0D-1A77-4084-AF46-472B3B06B5A1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

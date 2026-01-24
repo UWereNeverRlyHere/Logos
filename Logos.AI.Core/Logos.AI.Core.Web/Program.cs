@@ -14,7 +14,7 @@ openai.AddChatClient("gpt-4o")
 	.UseFunctionInvocation()
 	.UseOpenTelemetry(configure: c =>
 		c.EnableSensitiveData = builder.Environment.IsDevelopment());
-openai.AddEmbeddingGenerator("MedEmbed");
+openai.AddEmbeddingGenerator("text-embedding-3-small");
 
 builder.AddQdrantClient("vectordb");
 builder.Services.AddQdrantVectorStore();
