@@ -2,13 +2,13 @@
 using Logos.AI.Abstractions.Features.Knowledge;
 using Logos.AI.Abstractions.Features.PatientAnalysis;
 using Logos.AI.Abstractions.Features.Validation;
+using Logos.AI.Engine.Features.AI;
 namespace Logos.AI.Engine;
 using Microsoft.Extensions.Hosting; // Для IHostApplicationBuilder
 using Microsoft.Extensions.DependencyInjection;
-using Logos.AI.Engine.Features.Validation;
-using Logos.AI.Engine.Features.Reasoning;
-using Logos.AI.Engine.Features.Knowledge;
-using Logos.AI.Engine.Orchestration;
+using Features.Validation;
+using Features.Knowledge;
+using Orchestration;
 public static class LogosEngineExtensions
 {
 	/// <summary>
@@ -24,6 +24,7 @@ public static class LogosEngineExtensions
 		builder.Services.AddScoped<IDiversityValidator, DiversityValidator>();
 
 		// 2. Реєстрація Знань (Features/Knowledge)
+		builder.Services.AddScoped<IIngestionService, IngestionService>();
 		builder.Services.AddScoped<IKnowledgeService, RetrievalService>();
 		// IngestionService може знадобитися окремо, якщо буде адмінка
 		builder.Services.AddScoped<IngestionService>(); 
