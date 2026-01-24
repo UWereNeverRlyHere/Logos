@@ -1,4 +1,4 @@
-﻿using Logos.AI.Abstractions.Capabilities.Validation;
+﻿using Logos.AI.Abstractions.Features.Validation;
 namespace Logos.AI.Engine.Features.Validation;
 /// <summary>
 /// Індекс Херфіндаля-Хіршмана (HHI)

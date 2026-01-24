@@ -1,7 +1,7 @@
-﻿using Logos.AI.Abstractions.Capabilities.AI;
-using Logos.AI.Abstractions.Capabilities.Knowledge;
-using Logos.AI.Abstractions.Capabilities.Validation;
+﻿using Logos.AI.Abstractions.Features.AI;
+using Logos.AI.Abstractions.Features.Knowledge;
 using Logos.AI.Abstractions.Features.PatientAnalysis;
+using Logos.AI.Abstractions.Features.Validation;
 namespace Logos.AI.Engine;
 using Microsoft.Extensions.Hosting; // Для IHostApplicationBuilder
 using Microsoft.Extensions.DependencyInjection;
