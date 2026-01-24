@@ -135,102 +135,18 @@
 
     public void Dispose()
         => currentResponseCancellation?.Cancel();
-    // --- ЛОГІКА ЗАВАНТАЖЕННЯ ---
+
     private bool showUploadModal = false;
-    private bool isUploading = false;
-    private IngestionResult? uploadResult;
 
     private void OpenModal()
     {
         showUploadModal = true;
-        uploadResult = null; // Скидаємо попередній результат
     }
 
     private void CloseModal()
     {
         showUploadModal = false;
     }
-
-    private async Task LoadFiles(InputFileChangeEventArgs e)
-    {
-        isUploading = true;
-        try
-        {
-            var file = e.File;
-            // Ліміт 10MB
-            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024); 
-            
-            // Викликаємо наш сервіс
-            uploadResult = await IngestionService.IngestPdfProtocolAsync(stream, file.Name);
-        }
-        catch (Exception ex)
-        {
-            uploadResult = new IngestionResult(false, false, e.File.Name, 0, 0, ex.Message);
-        }
-        finally
-        {
-            isUploading = false;
-        }
-    }
 }
-@if (showUploadModal)
-{
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 relative animate-in fade-in zoom-in duration-200">
-            
-            <button @onclick="CloseModal" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
 
-            <h2 class="text-xl font-bold mb-4 text-gray-800">Додати знання (Протокол)</h2>
-            
-            <div class="mb-6">
-                <label class="block text-sm font-medium text-gray-700 mb-2">Оберіть PDF файл</label>
-                <InputFile OnChange="@LoadFiles" class="block w-full text-sm text-gray-500
-                  file:mr-4 file:py-2 file:px-4
-                  file:rounded-full file:border-0
-                  file:text-sm file:font-semibold
-                  file:bg-blue-50 file:text-blue-700
-                  hover:file:bg-blue-100 cursor-pointer" accept=".pdf" />
-            </div>
-
-            @if (isUploading)
-            {
-                <div class="flex items-center justify-center space-x-2 text-blue-600 py-4">
-                    <svg class="animate-spin h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span>Обробка та векторизація...</span>
-                </div>
-            }
-
-            @if (uploadResult != null)
-            {
-                <div class="mt-4 p-4 rounded-lg border @(uploadResult.IsSuccess ? (uploadResult.IsDuplicate ? "bg-yellow-50 border-yellow-200" : "bg-green-50 border-green-200") : "bg-red-50 border-red-200")">
-                    <div class="flex">
-                        <div class="flex-shrink-0">
-                            @if (!uploadResult.IsSuccess) { <span>❌</span> }
-                            else if (uploadResult.IsDuplicate) { <span>⚠️</span> }
-                            else { <span>✅</span> }
-                        </div>
-                        <div class="ml-3">
-                            <h3 class="text-sm font-medium @(uploadResult.IsSuccess ? "text-green-800" : "text-red-800")">
-                                @uploadResult.Message
-                            </h3>
-                            @if (uploadResult.IsSuccess && !uploadResult.IsDuplicate)
-                            {
-                                <div class="mt-1 text-xs text-gray-600">
-                                    Векторів: @uploadResult.VectorsCreated <br/>
-                                    Слів: @uploadResult.TotalWords
-                                </div>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
-    </div>
-}
+<UploadToKnowledgeBase Show="@showUploadModal" OnClose="CloseModal" />

@@ -1,0 +1,343 @@
+﻿@using Logos.AI.Abstractions.Features.Knowledge
+@inject IIngestionService IngestionService
+
+@if (Show)
+{
+    <div class="modal-backdrop">
+        <div class="modal-content animate-in">
+            
+            <button @onclick="Close" class="modal-close-button">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <h2 class="modal-title">Додати знання</h2>
+            
+            @if (selectedFiles.Count == 0 && !isUploading && uploadResults.Count == 0)
+            {
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Оберіть PDF файли або папку</label>
+                    <div class="input-file-container">
+                        <InputFile OnChange="@HandleFileSelection" class="input-file-element" accept=".pdf" multiple />
+                    </div>
+                    <p class="mt-2 text-xs text-gray-500">Дозволені лише .pdf файли. Для вибору папки використовуйте вибір декількох файлів (Ctrl+A).</p>
+                </div>
+            }
+            else if (selectedFiles.Count > 0 && !isUploading && uploadResults.Count == 0)
+            {
+                <div class="mb-4">
+                    <h3 class="text-sm font-semibold mb-2 text-gray-700">Буде завантажено:</h3>
+                    <div class="files-preview-list">
+                        <ul class="text-sm text-gray-600">
+                            @foreach (var file in selectedFiles)
+                            {
+                                <li class="py-1 flex items-center">
+                                    <svg class="w-4 h-4 mr-2 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M9 2a2 2 0 00-2 2v8a2 2 0 002 2h6a2 2 0 002-2V6l-4-4H9z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 2v4h4" />
+                                    </svg>
+                                    <span class="truncate">@file.Name</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+                <div class="modal-footer-buttons">
+                    <button @onclick="CancelSelection" class="btn-subtle">Скасувати</button>
+                    <button @onclick="UploadFiles" class="btn-default btn-primary">Завантажити</button>
+                </div>
+            }
+
+            @if (isUploading)
+            {
+                <div class="uploading-state">
+                    <div class="loading-spinner-container">
+                        <svg class="animate-spin h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span class="font-medium text-blue-600">Обробка файлів (@currentFileIndex / @selectedFiles.Count)...</span>
+                    </div>
+                    <div class="progress-bar-background">
+                        <div class="progress-bar-fill" style="width: @ProgressDisplay;"></div>
+                    </div>
+                </div>
+            }
+
+            @if (uploadResults.Count > 0 && !isUploading)
+            {
+                <div class="mt-4">
+                    <h3 class="text-sm font-semibold mb-2 text-gray-700">Результати:</h3>
+                    <div class="results-list">
+                        @foreach (var result in uploadResults)
+                        {
+                            <div class="result-item @(result.IsSuccess ? (result.IsDuplicate ? "result-duplicate" : "result-success") : "result-error")">
+                                <div class="flex items-start">
+                                    <span class="mr-2">@(result.IsSuccess ? (result.IsDuplicate ? "⚠️" : "✅") : "❌")</span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-xs font-medium truncate">@result.FileName</p>
+                                        <p class="text-[10px] text-gray-600">@result.Message</p>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <button @onclick="Reset" class="mt-4 w-full btn-default justify-center">Завантажити ще</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+    .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(4px);
+    }
+
+    .modal-content {
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        width: 100%;
+        max-width: 28rem;
+        padding: 1.5rem;
+        position: relative;
+    }
+
+    .animate-in {
+        animation: zoomIn 0.2s ease-out;
+    }
+
+    .modal-close-button {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        color: #9CA3AF;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+    }
+
+    .modal-close-button:hover {
+        color: #4B5563;
+    }
+
+    .modal-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+        color: #1F2937;
+    }
+
+    .input-file-container {
+        border: 2px dashed #D1D5DB;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        text-align: center;
+        background-color: #F9FAFB;
+    }
+    
+    .input-file-element {
+        width: 100%;
+        font-size: 0.875rem;
+        color: #6B7280;
+        cursor: pointer;
+    }
+
+    .files-preview-list {
+        max-height: 10rem;
+        overflow-y: auto;
+        border: 1px solid #E5E7EB;
+        border-radius: 0.375rem;
+        padding: 0.5rem;
+        background-color: #F9FAFB;
+    }
+
+    .modal-footer-buttons {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    .btn-primary {
+        background-color: #2563EB !important;
+        color: white !important;
+        border-color: #2563EB !important;
+    }
+
+    .btn-primary:hover {
+        background-color: #1D4ED8 !important;
+    }
+
+    .uploading-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        padding: 2rem 0;
+    }
+
+    .loading-spinner-container {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .progress-bar-background {
+        width: 100%;
+        background-color: #E5E7EB;
+        border-radius: 9999px;
+        height: 0.625rem;
+    }
+
+    .progress-bar-fill {
+        background-color: #2563EB;
+        height: 0.625rem;
+        border-radius: 9999px;
+        transition: width 0.3s ease;
+    }
+
+    .results-list {
+        max-height: 15rem;
+        overflow-y: auto;
+        border: 1px solid #E5E7EB;
+        border-radius: 0.375rem;
+        padding: 0.5rem;
+        background-color: #F9FAFB;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .result-item {
+        padding: 0.5rem;
+        border-radius: 0.25rem;
+        border: 1px solid transparent;
+    }
+
+    .result-success { background-color: #F0FDF4; border-color: #BBF7D0; }
+    .result-duplicate { background-color: #FEFCE8; border-color: #FEF08A; }
+    .result-error { background-color: #FEF2F2; border-color: #FECACA; }
+
+    .animate-spin {
+        animation: spin-loading 1s linear infinite !important;
+        -webkit-animation: spin-loading 1s linear infinite !important;
+    }
+    
+    .truncate {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .flex { display: flex; }
+    .items-start { align-items: flex-start; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .flex-1 { flex: 1 1 0%; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+    .mt-4 { margin-top: 1rem; }
+    .mr-2 { margin-right: 0.5rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .text-sm { font-size: 0.875rem; }
+    .text-xs { font-size: 0.75rem; }
+    .font-semibold { font-weight: 600; }
+    .font-medium { font-weight: 500; }
+    .text-gray-700 { color: #374151; }
+    .text-gray-600 { color: #4B5563; }
+    .text-gray-500 { color: #6B7280; }
+    .text-blue-600 { color: #2563EB; }
+    .text-red-500 { color: #EF4444; }
+</style>
+
+@code {
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private List<IBrowserFile> selectedFiles = new();
+    private List<IngestionResult> uploadResults = new();
+    private bool isUploading = false;
+    private int currentFileIndex = 0;
+
+    private int Progress => selectedFiles.Count > 0 ? (currentFileIndex * 100) / selectedFiles.Count : 0;
+    private string ProgressDisplay => Progress + "%";
+
+    private void HandleFileSelection(InputFileChangeEventArgs e)
+    {
+        selectedFiles.Clear();
+        uploadResults.Clear();
+        
+        // Фільтруємо лише PDF
+        var files = e.GetMultipleFiles(maximumFileCount: 100);
+        foreach (var file in files)
+        {
+            if (file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                selectedFiles.Add(file);
+            }
+        }
+        
+        if (selectedFiles.Count == 0 && files.Count > 0)
+        {
+            uploadResults.Add(new IngestionResult(false, false, "", 0, 0, "Жодного PDF файлу не знайдено в обраному"));
+        }
+    }
+
+    private async Task UploadFiles()
+    {
+        if (selectedFiles.Count == 0) return;
+
+        isUploading = true;
+        currentFileIndex = 0;
+        uploadResults.Clear();
+
+        foreach (var file in selectedFiles)
+        {
+            currentFileIndex++;
+            try
+            {
+                using var stream = file.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024); // 20MB
+                var result = await IngestionService.IngestPdfProtocolAsync(stream, file.Name);
+                uploadResults.Add(result);
+            }
+            catch (Exception ex)
+            {
+                uploadResults.Add(new IngestionResult(false, false, file.Name, 0, 0, ex.Message));
+            }
+            StateHasChanged();
+        }
+
+        isUploading = false;
+        selectedFiles.Clear();
+    }
+
+    private void CancelSelection()
+    {
+        selectedFiles.Clear();
+    }
+
+    private void Reset()
+    {
+        selectedFiles.Clear();
+        uploadResults.Clear();
+        currentFileIndex = 0;
+    }
+
+    private async Task Close()
+    {
+        Reset();
+        await OnClose.InvokeAsync();
+    }
+}
