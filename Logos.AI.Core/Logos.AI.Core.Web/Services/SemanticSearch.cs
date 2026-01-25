@@ -3,7 +3,7 @@ using Microsoft.Extensions.VectorData;
 
 namespace Logos.AI.Core.Web.Services;
 
-public class SemanticSearch(
+public class  SemanticSearch(
 	VectorStoreCollection<Guid, IngestedChunk>               vectorCollection,
 	[FromKeyedServices("ingestion_directory")] DirectoryInfo ingestionDirectory,
 	DataIngestor                                             dataIngestor)

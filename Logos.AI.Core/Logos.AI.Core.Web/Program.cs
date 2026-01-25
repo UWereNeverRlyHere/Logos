@@ -28,8 +28,7 @@ openai.AddChatClient(chatModelId)
 openai.AddEmbeddingGenerator(embeddingModelId);
 
 builder.AddQdrantClient("vectordb");
-builder.Services.AddQdrantVectorStore();
-builder.Services.AddQdrantCollection<Guid, IngestedChunk>(IngestedChunk.CollectionName);
+
 builder.Services.AddSingleton<DataIngestor>();
 builder.Services.AddSingleton<SemanticSearch>();
 builder.Services.AddKeyedSingleton("ingestion_directory", new DirectoryInfo(Path.Combine(builder.Environment.WebRootPath, "Data")));

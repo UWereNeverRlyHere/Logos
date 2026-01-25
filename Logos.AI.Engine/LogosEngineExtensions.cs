@@ -3,12 +3,14 @@ using Logos.AI.Abstractions.Features.Knowledge;
 using Logos.AI.Abstractions.Features.PatientAnalysis;
 using Logos.AI.Abstractions.Features.Validation;
 using Logos.AI.Engine.Features.AI;
-namespace Logos.AI.Engine;
+using Logos.AI.Engine.Features.Knowledge;
+using Logos.AI.Engine.Features.Validation;
+using Logos.AI.Engine.Orchestration;
 using Microsoft.Extensions.Hosting; // Для IHostApplicationBuilder
 using Microsoft.Extensions.DependencyInjection;
-using Features.Validation;
-using Features.Knowledge;
-using Orchestration;
+
+namespace Logos.AI.Engine;
+
 public static class LogosEngineExtensions
 {
 	/// <summary>
@@ -17,6 +19,8 @@ public static class LogosEngineExtensions
 	/// </summary>
 	public static void AddLogosEngine(this IHostApplicationBuilder builder)
 	{
+		builder.Services.AddQdrantVectorStore();
+		builder.Services.AddQdrantCollection<Guid, IngestedChunk>(IngestedChunk.CollectionName);
 		// 1. Реєстрація Валідаторів (Features/Validation)
 		// Scoped - бо вони легкі і stateless, але можуть використовувати логер
 		builder.Services.AddScoped<IBiologicalValidator, BiologicalValidator>();
